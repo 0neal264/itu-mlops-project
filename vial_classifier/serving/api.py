@@ -1,3 +1,4 @@
+
 """FastAPI app transferred from Notebook 2."""
 
 import atexit
@@ -38,18 +39,26 @@ scoring_proc = None
 app = FastAPI(docs_url=None, openapi_url=None, redoc_url=None)
 
 
+def get_drift_results(days: int):
+    """Calculate drift results for the specified time window."""
+    logs = load_inference_logs()
+    baseline = load_baseline_stats()
+    return detect_drift(logs, days=days, baseline_stats=baseline)
+
+
 @app.get("/")
 def root():
     """Return current results from the API's GET endpoints."""
     health_response = health()
+
     return {
         "service": "Vial Classification API",
         "status": "running",
-        "description": "API for vial image classification and model monitoring.",
+        "description": "API for image classification and model monitoring.",
         "endpoints": {
             "health": json.loads(health_response.body),
             "version": version(),
-            "drift": drift(),
+            "drift": get_drift_results(drift_default_days),
         },
         "prediction_endpoints": {
             "predictions": "POST /invocations",
@@ -83,6 +92,7 @@ def _start_scoring_server():
         ],
         env=env,
     )
+
     atexit.register(lambda: proc.poll() is None and proc.terminate())
     return proc
 
@@ -95,8 +105,10 @@ def _upstream_health():
             timeout=1.0,
         ) as response:
             return response.status
+
     except urllib.error.HTTPError as error:
         return error.code
+
     except (urllib.error.URLError, TimeoutError, OSError):
         return None
 
@@ -112,6 +124,7 @@ def startup():
 def shutdown():
     """Stop the API thread and scoring subprocess when the server stops."""
     api_server = getattr(app.state, "api_server", None)
+
     if api_server is not None:
         api_server.should_exit = True
 
@@ -122,6 +135,7 @@ def shutdown():
 
 @app.get("/health")
 def health():
+    """Check whether the API and MLflow scoring server are healthy."""
     if scoring_proc is not None and scoring_proc.poll() is not None:
         return Response(
             content='{"status": "error"}',
@@ -146,9 +160,11 @@ def health():
 def version():
     """Return the exported model's version metadata."""
     version_file = model_path / "version.json"
+
     if version_file.exists():
         with open(version_file, "r", encoding="utf-8") as version_file_handle:
             return json.load(version_file_handle)
+
     return {"model_version": "unknown", "trained_at": None}
 
 
@@ -159,17 +175,22 @@ async def invocations(request: Request):
     body = await request.body()
     content_type = request.headers.get("content-type", "application/json")
 
-    if content_type.split(";")[0].strip().lower() in ("image/jpeg", "image/png"):
+    if content_type.split(";")[0].strip().lower() in (
+        "image/jpeg",
+        "image/png",
+    ):
         import base64
 
         encoded_image = base64.b64encode(body).decode("utf-8")
+
         body = json.dumps({
             "inputs": {
                 "instances": [encoded_image]
             }
         }).encode("utf-8")
+
         content_type = "application/json"
-        
+
     upstream_request = urllib.request.Request(
         f"http://{upstream_host}:{upstream_port}/invocations",
         data=body,
@@ -187,12 +208,14 @@ async def invocations(request: Request):
                     "application/json",
                 ),
             )
+
     except urllib.error.HTTPError as error:
         return Response(
             content=error.read(),
             status_code=error.code,
             media_type=error.headers.get("content-type", "application/json"),
         )
+
     except (urllib.error.URLError, TimeoutError, OSError) as error:
         return Response(
             content=f'{{"status": "error", "detail": "{error}"}}',
@@ -204,9 +227,7 @@ async def invocations(request: Request):
 @app.get("/drift")
 def drift(days: int = Query(default=drift_default_days, ge=1)):
     """Return drift results for recent inference requests."""
-    logs = load_inference_logs()
-    baseline = load_baseline_stats()
-    return detect_drift(logs, days=days, baseline_stats=baseline)
+    return get_drift_results(days)
 
 
 def run():
@@ -217,11 +238,13 @@ def run():
         port=port,
         log_level="info",
     )
+
     server = uvicorn.Server(config)
     app.state.api_server = server
 
     api_thread = threading.Thread(target=server.run, daemon=True)
     api_thread.start()
+
     return server, api_thread
 
 
