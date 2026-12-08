@@ -562,9 +562,3 @@ These are potential improvements rather than claims about functionality currentl
 - Nicolai Alonso
 - O’Neal Okutu
 - Aryan Anvekar
-
-## Repository
-
-Source code and full Git history:
-
-[https://github.com/0neal264/itu-mlops-project](https://github.com/0neal264/itu-mlops-project)
