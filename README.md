@@ -540,25 +540,3 @@ The workflow uses the `AZURE_CREDENTIALS` repository secret for Azure login. The
 The initial infrastructure is described in `infra/azure/app.yaml`. Additional setup notes are available in `az_setup.md`.
 
 The GHCR package must be accessible to Azure Container Apps, either through public package visibility or an appropriately configured registry authentication setup.
-
-## Limitations and future improvements
-
-The current implementation provides an automated training, validation, packaging, deployment and monitoring workflow. There are several areas that could be extended:
-
-- Introduce explicit minimum model-performance thresholds into the validation gate.
-- Persist inference logs and monitoring history outside the container filesystem.
-- Add automated alerts when drift exceeds configured thresholds.
-- Extend deployment checks with prediction-level smoke tests.
-- Improve monitoring dashboards and historical comparisons.
-- Add more extensive automated tests for edge cases and malformed image payloads.
-
-These are potential improvements rather than claims about functionality currently implemented.
-
-## Team
-
-**Group members**
-
-- Laura Tiago
-- Nicolai Alonso
-- O’Neal Okutu
-- Aryan Anvekar
